@@ -211,7 +211,7 @@ dialog{border-radius:12px;box-shadow:inset 0 0 0 5px var(--navy),inset 0 0 0 7px
 <div id="toast" role="status"></div><div id="tip" role="tooltip"></div>
 <script>
 'use strict';
-const VERSION='v0.7.2（2026-12-23）';
+const VERSION='v0.7.3（2026-12-23）';
 const CUT=6;              // 早上 6 點換營業日：凌晨 1、2 點的單仍算前一晚
 const LIMIT=90;           // 候位時的用餐分鐘數
 const MOD={shot:['加濃縮',30],oat:['換燕麥奶',20],sugar:['附糖',0]};
@@ -228,7 +228,7 @@ const SEED=[
 [7,'栗子燒','-',null,''],[7,'費南雪','-',null,''],[7,'焙茶布丁','-',null,'']];
 const DESSERT=7;
 const fresh=()=>({v:1,nextId:100,takeNo:0,queue:false,open:{},cash:{},methods:['現金','LINE Pay','轉帳'],
- closes:{},cloud:null,modCost:{shot:null,oat:null},fixedBy:{},quick:['少冰','去冰'],sound:{on:true,vol:.8},lastBackup:null,book:[],make:[],mk:null,useMake:true,promos:[],mem:{per:null,need:null,off:null},members:[],staff:[],duty:null,clock:[],pin:null,audit:[],ing:[],rec:{},mv:[],checks:{},
+ closes:{},cloud:null,modCost:{shot:null,oat:null},fixedBy:{},quick:['少冰','去冰'],sound:{on:true,vol:.8},lastBackup:null,book:[],make:[],mk:null,useMake:true,promos:[],mem:{per:null,need:null,off:null},members:[],staff:[],duty:null,clock:[],pin:null,audit:[],ing:[],rec:{},mv:[],checks:{},hours:Array.from({length:7},()=>({o:'',c:'',off:false})),offDays:[],lastOrder:null,
  check:{open:['咖啡機暖機','校正磨豆刻度並試喝','確認牛奶和甜點效期','補冰塊和杯材','清點開店零用金'],close:['咖啡機逆洗、清蒸氣管','磨豆機清粉','檢查冰箱溫度','倒垃圾、拖地','完成日結並上傳']},device:{id:Math.random().toString(36).slice(2,8),name:'櫃檯'},
  tables:[1,2,3,4,5,6].map(n=>({id:'T'+n,name:n+' 桌'})),
  menu:SEED.map((a,i)=>({id:'m'+i,cat:a[0],name:a[1],temp:a[2],price:Array.isArray(a[3])?a[3][0]:a[3],hot:Array.isArray(a[3])?a[3][1]:null,mods:a[4]?a[4].split(' '):[]}))});
@@ -246,7 +246,7 @@ const save=()=>write(k=>k.put(S,'state')).catch(e=>toast('存檔失敗，請先�
 const dayOrders=d=>req(db.transaction('orders').objectStore('orders').index('day').getAll(d)).then(a=>a.sort((x,y)=>x.no-y.no));
 
 const rangeOrders=(a,b)=>req(db.transaction('orders').objectStore('orders').index('day').getAll(IDBKeyRange.bound(a,b)));
-const migrate=s=>{const f=fresh();for(const k of ['closes','cloud','device','modCost','fixedBy','quick','sound','lastBackup','book','make','mk','useMake','promos','mem','members','staff','duty','clock','pin','audit','ing','rec','mv','checks','check'])if(s[k]===undefined)s[k]=f[k];const q=addDay(bizDay(),-30);s.book=s.book.filter(b=>b.day>=q);s.make=s.make.filter(x=>Date.now()-x.at<432e5);return s};
+const migrate=s=>{const f=fresh();for(const k of ['closes','cloud','device','modCost','fixedBy','quick','sound','lastBackup','book','make','mk','useMake','promos','mem','members','staff','duty','clock','pin','audit','ing','rec','mv','checks','check','hours','offDays','lastOrder'])if(s[k]===undefined)s[k]=f[k];const q=addDay(bizDay(),-30);s.book=s.book.filter(b=>b.day>=q);s.make=s.make.filter(x=>Date.now()-x.at<432e5);return s};
 /* ---------- 工具 ---------- */
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -308,9 +308,10 @@ function seatCard(id,name){const o=S.open[id];
  return `<button class="seat ${paid?'paid':'on'}" data-a="seat" data-id="${id}"><b>${esc(name)}</b><span class="st">${take?'':o.guests+' 位・'}${hm(o.at)} 起・${dur(m)}</span>
  ${S.queue&&!take&&m>=LIMIT?`<span class="late">滿 ${LIMIT} 分鐘</span>`:''}<span class="amt num">${paid?'已結帳':o.lines.length?$$(t):'尚未點餐'}</span></button>`}
 async function seatsH(){const topN=(await req(db.transaction('orders').objectStore('orders').count()));const late=await unclosed();const g=Object.keys(S.open).filter(k=>k[0]==='G');const used=S.tables.filter(t=>S.open[t.id]).length;
- return `<div class="page"><div class="top"><h1>座位</h1><span class="hint">使用中 ${used}／${S.tables.length} 桌</span><span class="sp"></span>
+ return `<div class="page"><div class="top"><h1>座位</h1><span class="hint">使用中 ${used}／${S.tables.length} 桌${hoursNow()[0]?'。'+hoursNow()[0]:''}</span><span class="sp"></span>
  <button class="btn" data-a="queue" aria-pressed="${S.queue}">${S.queue?'候位中：限時 90 分':'有人候位'}</button><button class="btn" data-a="bkadd">新增訂位</button><button class="btn go" data-a="take">外帶點單</button></div>
  ${lowIng().length||expIng().length?`<div class="note">${[lowIng().length&&'要補貨：'+lowIng().map(g=>esc(g.n)).slice(0,5).join('、'),expIng().length&&'快到期或已過期：'+expIng().map(g=>esc(g.n)).slice(0,5).join('、')].filter(Boolean).join('。')} <button class="btn lav" data-a="nav" data-v="stk">看原料</button></div>`:''}
+ ${hoursNow()[1]?`<div class="note warn">${hoursNow()[1]}</div>`:''}
  ${late.length?`<div class="note warn">${late.map(d=>d.slice(5).replace('-','/')).slice(0,5).join('、')}${late.length>5?` 等 ${late.length} 天`:''} 還沒完成日結 <button class="btn lav" data-a="goclose" data-d="${late[0]}">去日結</button></div>`:''}
 ${!DEMO&&topN&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5)?`<div class="note">${S.lastBackup?'超過 7 天沒有備份了':'還沒有備份過'}，資料只存在這個瀏覽器。 <button class="btn lav" data-a="backup">下載備份</button></div>`:''}
  <div class="seats">${S.tables.map(t=>seatCard(t.id,t.name)).join('')}</div>
@@ -370,6 +371,7 @@ function setH(){return `<div class="page"><div class="top"><h1>設定</h1><span 
  <td><input class="s" data-c="mleft" data-id="${m.id}" inputmode="numeric" value="${leftOf(m)??''}" placeholder="不限" aria-label="今日剩餘"></td>
  <td style="white-space:nowrap"><button class="btn" data-a="mout" data-id="${m.id}" aria-pressed="${m.outDay===bizDay()}">今日售完</button> <button class="btn" data-a="mhide" data-id="${m.id}">${m.hide?'重新上架':'下架'}</button></td></tr>`).join('')}</tbody></table></div>
  <button class="btn" style="margin-top:10px" data-a="madd" data-i="${i}">新增品項</button>`).join('')}
+ ${hoursH()}
  <h2>桌位</h2><div class="tw"><table><tbody>${S.tables.map(t=>`<tr class="mrow"><td><input data-c="tname" data-id="${t.id}" value="${esc(t.name)}" aria-label="桌名"></td><td class="r"><button class="btn" data-a="tdel" data-id="${t.id}">移除</button></td></tr>`).join('')}</tbody></table></div><button class="btn" style="margin-top:10px" data-a="tadd">新增桌位</button>
  <h2>付款方式</h2><label class="f">用逗號分開，「現金」固定保留<input data-c="methods" value="${esc(S.methods.join('，'))}"></label>
  <label class="f" style="margin-top:14px">飲品常用備註，用逗號分開<input data-c="quick" value="${esc(S.quick.join('，'))}"></label>
@@ -528,6 +530,8 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=el.value
  case'iname':case'imin':case'iexp':{const g=S.ing.find(x=>x.id===d.id),x=v.trim();if(d.c==='iname'){if(x)g.n=x}else if(d.c==='iexp')g.exp=v||null;else if(x===''||/^\d{1,7}(\.\d{1,3})?$/.test(x))g.min=x===''?null:+x;else toast('請輸入數字',1);keep();break}
  case'mem':if(num(S.mem,d.k,1)){if(S.mem[d.k]===0)S.mem[d.k]=null;keep()}break;
  case'chkl':S.check[d.k]=[...new Set(v.split(/[,，]/).map(s=>s.trim().slice(0,30)).filter(Boolean))].slice(0,20);keep();break;
+ case'hour':{const x=S.hours[d.i],n={...x,[d.k]:v};if(d.k==='o'&&v&&tm(v)>=1440){toast(`開店時間要在早上 ${CUT} 點以後`,1);keep();break}if(d.k==='c'&&v&&v>p2(CUT)+':00'&&tm(v)<=CUT*60){keep();break}if(n.o&&n.c&&tm(n.o)>=endM(n.c)){toast('打烊時間要比開店時間晚',1);keep();break}S.hours[d.i]=n;save();break}
+ case'lasto':{const o=S.lastOrder;if(num(S,'lastOrder',1)){if(S.lastOrder>240){S.lastOrder=o;toast('請填 240 分鐘以內',1)}if(!S.lastOrder)S.lastOrder=null;keep()}break}
  case'vol':S.sound.vol=Math.min(1,Math.max(.1,+v||.8));save();snd('cash');break;
  case'dev':S.device.name=v.trim()||'櫃檯';save();break;
  case'curl':case'ckey':{const c={url:S.cloud?.url||'',key:S.cloud?.key||''},x=v.trim();if(d.c==='curl'&&x&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(x)){toast('網址要是 https://script.google.com/macros/s/…/exec',1);el.value=c.url;break}c[d.c==='curl'?'url':'key']=x;S.cloud=c.url||c.key?c:null;save();$('[data-a=ping]').disabled=!c.url;break}
@@ -627,7 +631,7 @@ const fixedEdit=m=>S.fixedBy[m]=structuredClone(fixedOf(m));
 const fixedSum=f=>f.items.some(i=>i.a!=null)?f.items.reduce((s,i)=>s+(i.a||0),0):null;
 const monEnd=m=>addDay(addDay(m+'-01',32).slice(0,7)+'-01',-1);
 // 損益兩平營業額＝固定成本 ÷ 毛利率
-async function breakeven(m){const f=fixedOf(m),fix=fixedSum(f),o=(await rangeOrders(m+'-01',monEnd(m))).filter(x=>!x.void),s=stats(o);let g=margin(o),src='本月實際銷售',pg=s.perGroup;
+async function breakeven(m){const f0=fixedOf(m),od=f0.days==null?openDays(m):null,f=od?{...f0,days:od,auto:1}:f0,fix=fixedSum(f),o=(await rangeOrders(m+'-01',monEnd(m))).filter(x=>!x.void),s=stats(o);let g=margin(o),src='本月實際銷售',pg=s.perGroup;
  if(g.gm==null||pg==null){const p=(await rangeOrders(addDay(m+'-01',-30),addDay(m+'-01',-1))).filter(x=>!x.void),pm=margin(p);if(pm.gm!=null){g={...pm,rev:g.rev};pg=stats(p).perGroup;src='前 30 天銷售'}}
  const be=fix!=null&&g.gm>0?fix/g.gm:null,op=new Set(o.map(x=>x.day)).size,left=f.days!=null?Math.max(0,f.days-op):null;
  return {f,fix,o,s,g,pg,src,be,op,left,est:g.gm==null?null:s.rev*g.gm,profit:g.gm==null||fix==null?null:s.rev*g.gm-fix}}
@@ -646,7 +650,7 @@ async function beH(){const cm=bizDay().slice(0,7),m=pnlMon||cm,b=await breakeven
   :`目前營業額 ${$$(s.rev)}，達成 <b>${pct(s.rev/be)}</b>，還差 <b>${$$(Math.ceil(be-s.rev))}</b>。${m===cm&&b.left?`剩 ${b.left} 個營業天，平均每天要做 <b>${$$(Math.ceil((be-s.rev)/b.left))}</b>。`:m!==cm?`這個月估計虧 <b>${$$(-b.profit)}</b>。`:''}`:'這個月還沒有營業額。'}</div>
  <section><h2>累計營業額</h2><div class="plot"><div class="cols">${all.map((d,i)=>{const p=pts[i],t=d.slice(5).replace('-','/');return `<button class="col" data-tip="${p?$$(p[1]):'—'}" data-tip2="${t} 累計，打平 ${$$(Math.ceil(be))}" aria-label="${t} 累計 ${p?$$(p[1]):'尚無'}">${p&&p[1]?`<u style="height:${p[1]/top*100}%"></u>`:''}${i%5===0?`<i class="num">${t}</i>`:''}</button>`}).join('')}</div><div class="g" style="top:0"><i class="num">${Math.round(top).toLocaleString('en-US')}</i></div><div class="ref" style="bottom:${be/top*100}%"><span>打平 ${$$(Math.ceil(be))}</span></div></div></section>`:''}
  <div class="two"><section><h2>每月固定成本</h2><table><tbody>${f.items.map((x,i)=>`<tr class="mrow"><td><input data-c="fname" data-m="${m}" data-i="${i}" maxlength="20" value="${esc(x.n)}" aria-label="項目"></td><td><input data-c="famt" data-m="${m}" data-i="${i}" inputmode="numeric" value="${x.a??''}" placeholder="未填" aria-label="${esc(x.n)} 金額"></td><td class="r noprint"><button class="btn" data-a="fdel" data-m="${m}" data-i="${i}">移除</button></td></tr>`).join('')}<tr><td>合計</td><td class="num"><b>${mny(fix)}</b></td><td class="noprint"></td></tr></tbody></table>
- <div class="top" style="margin-top:12px"><button class="btn" data-a="fadd" data-m="${m}">新增項目</button><label class="f" style="width:150px">每月營業天數<input data-c="fdays" data-m="${m}" inputmode="numeric" value="${f.days??''}" placeholder="未填"></label></div><p class="hint">這裡的金額會沿用到之後的月份，直到你在後面的月份另外修改。</p></section>
+ <div class="top" style="margin-top:12px"><button class="btn" data-a="fadd" data-m="${m}">新增項目</button><label class="f" style="width:150px">每月營業天數<input data-c="fdays" data-m="${m}" inputmode="numeric" value="${f.auto?'':f.days??''}" placeholder="${f.auto?'自動 '+f.days+' 天':'未填'}"></label></div><p class="hint">這裡的金額會沿用到之後的月份，直到你在後面的月份另外修改。</p></section>
  ${rows.length?`<section><h2>客單價提高，每天可以少做幾組</h2><table class="num"><thead><tr><th>每組客單價</th><th class="r">每天要幾組才打平</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${$$(r[1])}${r[0]?'（多 '+r[0]+' 元）':'（目前）'}</td><td class="r">${r[2]} 組</td></tr>`).join('')}</tbody></table><p class="hint">以目前的毛利率 ${pct(g.gm)} 試算。</p></section>`:''}</div>${(w=>w?`<p class="hint">這個月另外報廢了 ${$$(w)}，上面的估計損益還沒扣掉。</p>`:'')(wasteOf(m+'-01',monEnd(m)))}`}
 const costCells=(p,c)=>[c==null||p==null?'—':'$'+(Math.round((p-c)*10)/10),c==null||!p?(c==null?'未填成本':'—'):pct((p-c)/p)];
 async function costH(){const vs=m=>m.temp==='IH'?[['I',m.price,m.cost],['H',m.hot??m.price,m.costHot]]:[[m.temp,m.price,m.cost]],on=S.menu.filter(m=>!m.hide),no=on.filter(m=>m.cost==null).length,k=await backfillable();
@@ -808,6 +812,19 @@ const reclose=d=>{if(S.closes[d]&&S.closes[d].sig!=='cash')S.closes[d].sig='cash
 const discOf=o=>{const d=o.disc;return d&&(!d.min||d.ok||sumL(o.lines)>=d.min)?d:null};
 const pairN=ls=>{const n=f=>ls.reduce((a,l)=>a+(!l.free&&f(l)?l.qty:0),0);return Math.min(n(l=>l.cat===DESSERT),n(l=>l.cat!==DESSERT))};
 const promoTxt=p=>(p.t==='pct'?discName(p):p.t==='pair'?`飲品配甜點，每組折 ${$$(p.v)}`:`折 ${$$(p.v)}`)+(p.min?`，滿 ${$$(p.min)}`:'');
+/* 營業時間：S.hours[星期幾]，0＝週日。打烊可填到隔天早上 CUT 點，營業日仍算開店那天 */
+const wdOf=d=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x).getDay()};
+const endM=t=>t===p2(CUT)+':00'?(CUT+24)*60:tm(t);
+const hoursOf=d=>{if(S.offDays.includes(d))return{off:true};const x=S.hours[wdOf(d)];return x.off?{off:true}:x.o&&x.c?x:null};
+const hoursTxt=x=>x.off?'公休':x.o+' 到'+(endM(x.c)>1440?'隔天 ':' ')+x.c;
+function openDays(m){let n=0;for(let d=m+'-01';d<=monEnd(m);d=addDay(d,1)){const x=hoursOf(d);if(!x)return null;if(!x.off)n++}return n||null}
+const mTxt=n=>p2(Math.floor(n/60)%24)+':'+p2(n%60);
+function hoursNow(){const x=hoursOf(bizDay());if(!x)return['',''];if(x.off)return['今天公休',''];const now=tm(hm(Date.now())),e=endM(x.c),l=S.lastOrder?e-S.lastOrder:null,n=Object.keys(S.open).length;
+ return[`今天營業 ${hoursTxt(x)}${l?`，最後點餐 ${mTxt(l)}`:''}`,now>=e?`已過打烊時間 ${x.c}${n?`，還有 ${n} 張單沒清`:''}`:l&&now>=l?`已過最後點餐時間 ${mTxt(l)}`:'']}
+const hoursH=()=>`<h2>營業時間</h2><p class="hint">打烊可以填到隔天早上 ${CUT} 點，例如 01:00 會算前一天的營業。填好七天後，損益頁會自動算每月營業天數。</p>
+ <div class="tw"><table><thead><tr><th>星期</th><th>開店</th><th>打烊</th><th></th></tr></thead><tbody>${[1,2,3,4,5,6,0].map(i=>{const x=S.hours[i];return `<tr class="mrow"><td>週${WD[i]}</td>${['o','c'].map(k=>`<td><input type="time" data-c="hour" data-k="${k}" data-i="${i}" value="${esc(x[k])}" ${x.off?'disabled':''} aria-label="週${WD[i]}${k==='o'?'開店':'打烊'}時間"></td>`).join('')}<td class="r"><button class="btn" data-a="hoff" data-i="${i}" aria-pressed="${!!x.off}">公休</button></td></tr>`}).join('')}</tbody></table></div>
+ <div class="top" style="margin-top:12px"><button class="btn" data-a="hcopy">把週一的時間套用到其他天</button><button class="btn" data-a="offadd">新增臨時公休日</button><label class="f" style="width:210px">打烊前幾分鐘停止點餐<input data-c="lasto" inputmode="numeric" value="${S.lastOrder??''}" placeholder="不提醒"></label></div>
+ ${S.offDays.length?`<div class="chips">${S.offDays.map(d=>`<button data-a="offdel" data-d="${esc(d)}" style="flex:none" aria-label="取消 ${esc(d)} 公休">${esc(d.replace(/-/g,'/'))} 週${WD[wdOf(d)]}　✕</button>`).join('')}</div>`:''}`;
 /* 店家標誌：照菜單上的圖描成向量，直接取用左上角那一份 */
 const logoSvg=()=>$('.brand .logo').outerHTML;
 function logoCanvas(c,x,y,z,col){const k=z/2112;c.save();c.translate(x,y);c.scale(k,k);c.translate(0.000000,2112.000000);c.scale(0.100000,-0.100000);c.fillStyle=col;c.fill(new Path2D($('.brand .logo path').getAttribute('d')));c.restore()}
@@ -873,6 +890,10 @@ function custDraw(done){if(!CW||CW.closed)return;const o=S.open[cur],d=CW.docume
 const ctools=o=>{const n=o.lines.reduce((a,l)=>a+Math.max(0,l.qty-(l.sent||0)),0),m=memOf(o.mid);return `<div class="tools">${S.useMake?`<button data-a="send" ${n?'':'disabled'}>${n?'送單 '+n:'已送單'}</button>`:''}<button data-a="promo">優惠</button><button data-a="memb">${m?esc(m.n):'會員'}</button>${cur[0]==='G'?'':'<button data-a="merge">併桌</button>'}</div>`};
 const ingOpt=()=>S.ing.map(g=>[g.id,g.n+'（'+g.u+'）']);
 Object.assign(A,{
+ hoff(d){const x=S.hours[d.i];x.off=!x.off;keep()},
+ async hcopy(){const m=S.hours[1];if(!m.o||!m.c)return toast('先填好週一的開店和打烊時間',1);if(!await ask('套用到其他天？',`週二到週日都會改成 ${hoursTxt({...m,off:false})}，公休日維持公休。`,'套用'))return;S.hours.forEach(x=>{x.o=m.o;x.c=m.c});keep()},
+ async offadd(){const r=await form('新增臨時公休日',[['d','日期','date',0,bizDay()]],'新增');if(!r)return;if(r.d<bizDay())return toast('日期已經過了',1);S.offDays=[...new Set([...S.offDays,r.d])].sort();keep();const n=books().filter(b=>b.day===r.d).length;if(n)toast(`這天已有 ${n} 筆訂位，請記得通知客人`,1)},
+ offdel(d){S.offDays=S.offDays.filter(x=>x!==d.d);keep()},
  async pinlost(){shut();if(await ask('重設管理密碼？','密碼會被清除，並記錄在操作紀錄裡。','清除密碼')){S.pin=null;audit('重設管理密碼','從忘記密碼清除');save();toast('密碼已清除，請到設定重新設定')}},
  async pinset(){if(!await gate('更改密碼'))return;const r=await form(S.pin?'更改管理密碼':'設定管理密碼',[['p','4 到 8 位數字，留空就是不使用密碼','pin',1]],'儲存');if(!r)return;if(r.p&&!/^\d{4,8}$/.test(r.p))return toast('密碼要 4 到 8 位數字',1);S.pin=r.p||null;okUntil=0;audit('更改管理密碼',S.pin?'已設定':'已取消');keep()},
  mktog(){S.useMake=!S.useMake;if(!S.useMake)S.make=[];keep()},
@@ -887,8 +908,8 @@ Object.assign(A,{
  async info(d){const o=await getOrder(d.id),m=memOf(o.mid);dlg(`<h1>第 ${o.no} 號　${esc(o.table)}</h1><table><tbody>${o.lines.map(l=>`<tr><td>${esc(l.name)}<br><small class="hint">${esc(desc(l))}</small></td><td class="num">×${l.qty}</td><td class="r num">${$$(unit(l)*l.qty)}</td></tr>`).join('')}${o.disc?`<tr><td>${esc(o.promo||'折扣')}</td><td></td><td class="r num">−${$$(o.disc)}</td></tr>`:''}<tr><td><b>總計</b></td><td></td><td class="r num"><b>${$$(o.total)}</b></td></tr></tbody></table><p class="hint">${[o.method,o.by&&'點餐 '+o.by,m&&'會員 '+m.n,o.tax&&'統編 '+o.tax,o.inv&&'發票 '+o.inv,o.void&&'已作廢：'+o.void].filter(Boolean).map(esc).join('，')}</p><div class="acts"><button class="btn" data-a="shut">返回</button><button class="btn" data-a="inv" data-id="${esc(o.id)}">統編與發票</button><button class="btn go" data-a="slip" data-id="${esc(o.id)}">列印明細</button></div>`)},
  async slip(d){const o=await getOrder(d.id);shut();printSlip(slip(o))},
  async inv(d){const o=await getOrder(d.id),r=await form('第 '+o.no+' 號的統編與發票',[['t','客人統編（8 碼）','tel',1,o.tax],['i','發票號碼，例如 AB12345678','',1,o.inv]],'儲存');if(!r)return;const t=r.t.trim(),i=r.i.trim().toUpperCase().replace('-','');if(t&&!taxOk(t))return toast('統編不對，請再確認一次',1);if(i&&!/^[A-Z]{2}\d{8}$/.test(i))return toast('發票號碼是 2 個英文加 8 個數字',1);o.tax=t;o.inv=i;await write((k,s)=>s.put(o));toast('已記錄');draw()},
- async bkadd(){const r=await form('新增訂位',[['day','日期','date',0,bizDay()],['time','時間','time',0,'19:00'],['g','幾位','n',0,2],['n','稱呼'],['tel','電話','tel',1],['table','桌位','sel',1,'',[['','先不排桌'],...S.tables.map(t=>[t.id,t.name])]],['w','備註','',1]],'新增');if(!r)return;const g=+r.g;if(g<1||g>50)return toast('人數要在 1 到 50 之間',1);
-  let day=r.day;if(day<bizDay())return toast('日期已經過了',1);const x={id:nid('B'),day,time:r.time,g,n:r.n.trim(),tel:r.tel.trim(),table:r.table,w:r.w.trim()},c=x.table&&books().find(b=>b.day===day&&b.table===x.table&&Math.abs(tm(b.time)-tm(x.time))<120);if(c&&!await ask('這桌前後 2 小時內已有訂位',`${c.time} ${c.n}，${c.g} 位。仍然要排同一桌嗎？`,'仍然新增'))return;S.book.push(x);keep()},
+ async bkadd(){const h0=hoursOf(bizDay()),r=await form('新增訂位',[['day','日期','date',0,bizDay()],['time','時間','time',0,h0?.o||'19:00'],['g','幾位','n',0,2],['n','稱呼'],['tel','電話','tel',1],['table','桌位','sel',1,'',[['','先不排桌'],...S.tables.map(t=>[t.id,t.name])]],['w','備註','',1]],'新增');if(!r)return;const g=+r.g;if(g<1||g>50)return toast('人數要在 1 到 50 之間',1);
+  let day=r.day;if(day<bizDay())return toast('日期已經過了',1);const hx=hoursOf(day),ht=hx&&!hx.off&&(tm(r.time)<tm(hx.o)||tm(r.time)>=endM(hx.c));if((hx?.off||ht)&&!await ask(hx.off?'這天公休':'不在營業時間內',hx.off?'仍然要新增訂位嗎？':`這天營業 ${hoursTxt(hx)}，仍然要新增 ${r.time} 的訂位嗎？`,'仍然新增'))return;const x={id:nid('B'),day,time:r.time,g,n:r.n.trim(),tel:r.tel.trim(),table:r.table,w:r.w.trim()},c=x.table&&books().find(b=>b.day===day&&b.table===x.table&&Math.abs(tm(b.time)-tm(x.time))<120);if(c&&!await ask('這桌前後 2 小時內已有訂位',`${c.time} ${c.n}，${c.g} 位。仍然要排同一桌嗎？`,'仍然新增'))return;S.book.push(x);keep()},
  bkin(d){const b=S.book.find(x=>x.id===d.id),f=S.tables.filter(t=>!S.open[t.id]);if(!d.t&&b.table&&!S.open[b.table])d.t=b.table;if(!d.t){if(!f.length)return toast('目前沒有空桌',1);return dlg(`<h1>${esc(b.n)} 坐哪一桌？</h1><div class="chips">${f.map(t=>`<button data-a="bkin" data-id="${esc(b.id)}" data-t="${esc(t.id)}" style="min-height:58px;min-width:30%">${esc(t.name)}</button>`).join('')}</div><div class="acts"><button class="btn" data-a="shut">返回</button></div>`)}
   b.st='in';S.open[d.t]={guests:b.g,at:Date.now(),lines:[],paid:0,paidDrinks:0};save();shut();cur=d.t;editing=null;go('order')},
  async bkno(d){const b=S.book.find(x=>x.id===d.id);if(await ask('取消這筆訂位？',`${b.time} ${b.n}，${b.g} 位`,'取消訂位')){b.st='no';keep()}},
