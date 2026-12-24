@@ -205,6 +205,8 @@ dialog{border-radius:12px;box-shadow:inset 0 0 0 5px var(--navy),inset 0 0 0 7px
  .ticket{max-height:60dvh}.ticket:not(.up) .lines,.ticket:not(.up) .low,.ticket:not(.up) .seg2{display:none}
  .peek{display:block;background:var(--navy2);padding:0 12px}.tk-h,.tk-f{padding:8px 14px}.tot{margin-bottom:6px}.tot b{font-size:24px}
  .pay{grid-template-columns:1fr}.pay .bill{max-height:none}.keys{display:none}
+ .order.nol .pad,.order.emp .strip{display:none}.ticket.up{color:var(--moon);max-height:none}
+ .order.tkup{grid-template-rows:auto auto minmax(0,1fr)}.tkup .find,.tkup .rail,.tkup .pane{display:none}.adj .ops{flex-wrap:nowrap;overflow-x:auto}.adj .ops button{flex:none;min-height:46px}.ticket.up{overflow-y:auto}.ticket.up>*{flex:none;order:2}.ticket.up>.tk-h{order:0}.ticket.up>.lines{order:1;overflow:visible}.ticket.up>.tk-f{order:3;position:sticky;bottom:0;margin-top:auto;background:var(--tk);z-index:2}.order:not(.tkup) .adj input{display:none}
 }
 @media print{body.prt>*:not(#prt){display:none!important}body.prt #prt{display:block;color:#000;font-size:13px;max-width:76mm}#prt h3{font-size:19px;margin:0 0 4px}#prt p{margin:4px 0}#prt td{padding:3px 2px;border:0;border-bottom:1px dashed #999;vertical-align:top;color:#000}#prt td:last-child{text-align:right}#prt .t td{font-weight:800;font-size:17px}#prt .big td{font-size:18px;text-align:left}body{background:#fff}h1,h2,.kpi .hero b{color:#111!important}.page>.top h1{background:none;box-shadow:none;padding:0;letter-spacing:0}.adv div{border:1px solid #bbb;background:#fff}.plot .g{border-color:#ddd}input,select{color-scheme:light}:root{--night:#fff;--navy:#fff;--navy2:#eee;--moon:#111;--mute:#444;--line:#bbb;--lav:#6b4fa3}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{display:block;overflow:visible;height:auto}main{overflow:visible}header,.info,.noprint,#toast,button.btn{display:none!important}
@@ -270,7 +272,7 @@ nav button{border:1px solid #0000}nav button[aria-current=page]{background:linea
 <div id="toast" role="status"></div><div id="tip" role="tooltip"></div>
 <script>
 'use strict';
-const VERSION='v0.9.0（2026-12-24）';
+const VERSION='v0.9.1（2026-12-24）';
 const CUT=6;              // 早上 6 點換營業日：凌晨 1、2 點的單仍算前一晚
 const LIMIT=90;           // 候位時的用餐分鐘數
 const EDITION='furu';
@@ -287,7 +289,7 @@ const SEED=[
 [6,'フル鮮奶紅茶','IH',130,''],[6,'焦糖風味國寶茶牛奶（無糖）','H',130,'sugar'],[6,'黑糖牛奶','IH',130,''],[6,'小山園抹茶牛奶（無糖）','IH',150,'sugar'],[6,'宇治焙茶牛奶','IH',150,''],[6,'法芙娜巧克力牛奶','IH',150,''],
 [7,'栗子燒','-',null,''],[7,'費南雪','-',null,''],[7,'焙茶布丁','-',null,'']];
 const fresh=()=>({v:1,shop:{name:'フル 夜間部'},cats:CAT0.map((n,i)=>({n,f:i===7})),mods:structuredClone(MOD0),minDrink:EDITION==='furu',goal:null,setup:EDITION!=='furu',theme:'kissa',fest:{mode:'auto',fx:true,msg:''},nextId:100,takeNo:0,queue:false,open:{},cash:{},methods:['現金','LINE Pay','轉帳'],
- closes:{},cloud:null,modCost:{shot:null,oat:null},fixedBy:{},quick:['少冰','去冰'],sound:{on:true,vol:.8,set:'kissa',off:[],tune:true},lastBackup:null,book:[],make:[],mk:null,useMake:true,promos:[],mem:{per:null,need:null,off:null},members:[],staff:[],duty:null,clock:[],pin:null,audit:[],ing:[],rec:{},mv:[],checks:{},hours:Array.from({length:7},()=>({o:'',c:'',off:false})),offDays:[],dayHrs:{},seenVer:VER,lastOrder:null,
+ closes:{},cloud:null,modCost:{shot:null,oat:null},fixedBy:{},quick:['少冰','去冰'],autoBk:true,sound:{on:true,vol:.8,set:'kissa',off:[],tune:true},lastBackup:null,book:[],make:[],mk:null,useMake:true,promos:[],mem:{per:null,need:null,off:null},members:[],staff:[],duty:null,clock:[],pin:null,audit:[],ing:[],rec:{},mv:[],checks:{},hours:Array.from({length:7},()=>({o:'',c:'',off:false})),offDays:[],dayHrs:{},seenVer:VER,lastOrder:null,
  check:{open:['咖啡機暖機','校正磨豆刻度並試喝','確認牛奶和甜點效期','補冰塊和杯材','清點開店零用金'],close:['咖啡機逆洗、清蒸氣管','磨豆機清粉','檢查冰箱溫度','倒垃圾、拖地','完成日結並上傳']},device:{id:Math.random().toString(36).slice(2,8),name:'櫃檯'},
  tables:[1,2,3,4,5,6].map(n=>({id:'T'+n,name:n+' 桌'})),
  menu:SEED.map((a,i)=>({id:'m'+i,cat:a[0],name:a[1],temp:a[2],price:Array.isArray(a[3])?a[3][0]:a[3],hot:Array.isArray(a[3])?a[3][1]:null,mods:a[4]?a[4].split(' '):[]}))});
@@ -305,7 +307,7 @@ const save=()=>write(k=>k.put(S,'state')).catch(e=>toast('存檔失敗，請先�
 const dayOrders=d=>req(db.transaction('orders').objectStore('orders').index('day').getAll(d)).then(a=>a.sort((x,y)=>x.no-y.no));
 
 const rangeOrders=(a,b)=>req(db.transaction('orders').objectStore('orders').index('day').getAll(IDBKeyRange.bound(a,b)));
-const migrate=s=>{const f=fresh();if(s.setup===undefined)s.setup=false;for(const k of ['dayHrs','shop','cats','mods','minDrink','goal','theme','fest','closes','cloud','device','modCost','fixedBy','quick','sound','lastBackup','book','make','mk','useMake','promos','mem','members','staff','duty','clock','pin','audit','ing','rec','mv','checks','check','hours','offDays','lastOrder'])if(s[k]===undefined)s[k]=f[k];const q=addDay(bizDay(),-30);s.book=s.book.filter(b=>b.day>=q);s.make=s.make.filter(x=>Date.now()-x.at<432e5);return s};
+const migrate=s=>{const f=fresh();if(s.setup===undefined)s.setup=false;for(const k of ['autoBk','dayHrs','shop','cats','mods','minDrink','goal','theme','fest','closes','cloud','device','modCost','fixedBy','quick','sound','lastBackup','book','make','mk','useMake','promos','mem','members','staff','duty','clock','pin','audit','ing','rec','mv','checks','check','hours','offDays','lastOrder'])if(s[k]===undefined)s[k]=f[k];const q=addDay(bizDay(),-30);s.book=s.book.filter(b=>b.day>=q);s.make=s.make.filter(x=>Date.now()-x.at<432e5);return s};
 /* ---------- 工具 ---------- */
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -388,7 +390,7 @@ function drawMenu(){const y=$('.pane')?.scrollTop||0,x=$('.rail')?.scrollLeft||0
  $('.pane').innerHTML=hit?hit.length?`<div class="items">${hit.map(tile).join('')}</div>`:'<p style="padding:14px">找不到這個餐點</p>':c?`<div class="items">${c[2].map(tile).join('')}</div>`:'';
  $('.pane').scrollTop=y;$('.rail').scrollLeft=x}
 let buf='';
-function drawPad(){const o=S.open[cur],l=o.lines[editing],i=editing;$('.pad').innerHTML=`<div class="adj"><div class="who">${l?esc(l.name)+(desc(l)?'　'+esc(desc(l)):''):'點選右邊的品項，就能在這裡調整'}</div>${l?`<div class="ops">${l.can.filter(m=>!S.mods[m][2]).map(m=>`<button data-a="mod" data-i="${i}" data-m="${m}" aria-pressed="${l.mods.includes(m)}">${S.mods[m][0]}${S.mods[m][1]?' +'+S.mods[m][1]:''}</button>`).join('')}${isF(l.cat)?'':S.quick.map(q=>`<button data-a="qn" data-q="${esc(q)}" aria-pressed="${l.note.split('、').includes(q)}">${esc(q)}</button>`).join('')}${l.qty>1?`<button data-a="one" data-i="${i}">只改其中 1 份</button>`:''}${Object.keys(S.open).some(k=>k!==cur&&k!=='D')?`<button data-a="lmove" data-i="${i}">移到別桌</button>`:''}</div><input data-c="note" data-i="${i}" maxlength="40" placeholder="其他備註" aria-label="備註" value="${esc(l.note)}">`:''}</div>
+function drawPad(){const o=S.open[cur],l=o.lines[editing],i=editing;$('.order')?.classList.toggle('nol',!l);$('.order')?.classList.toggle('emp',!o.lines.length);$('.pad').innerHTML=`<div class="adj"><div class="who">${l?esc(l.name)+(desc(l)?'　'+esc(desc(l)):''):'點選右邊的品項，就能在這裡調整'}</div>${l?`<div class="ops">${l.can.filter(m=>!S.mods[m][2]).map(m=>`<button data-a="mod" data-i="${i}" data-m="${m}" aria-pressed="${l.mods.includes(m)}">${S.mods[m][0]}${S.mods[m][1]?' +'+S.mods[m][1]:''}</button>`).join('')}${isF(l.cat)?'':S.quick.map(q=>`<button data-a="qn" data-q="${esc(q)}" aria-pressed="${l.note.split('、').includes(q)}">${esc(q)}</button>`).join('')}${l.qty>1?`<button data-a="one" data-i="${i}">只改其中 1 份</button>`:''}${Object.keys(S.open).some(k=>k!==cur&&k!=='D')?`<button data-a="lmove" data-i="${i}">移到別桌</button>`:''}</div><input data-c="note" data-i="${i}" maxlength="40" placeholder="其他備註" aria-label="備註" value="${esc(l.note)}">`:''}</div>
  <div class="np"><div class="scr num" id="buf">${buf||'&nbsp;'}</div>${[7,8,9,4,5,6,1,2,3,'C',0,'⌫'].map(k=>`<button data-a="num" data-k="${k}" ${k==='C'?'aria-label="清除"':k==='⌫'?'aria-label="退一格"':''}>${k}</button>`).join('')}</div>`}
 function setBuf(v){buf=v.slice(0,6);const b=$('#buf');if(b)b.textContent=buf||'\u00a0'}
 async function loadTop(){const n=new Map(),a=await rangeOrders(addDay(bizDay(),-30),bizDay());a.filter(o=>!o.void).forEach(o=>o.lines.forEach(l=>n.set(l.id,(n.get(l.id)||0)+l.qty)));topIds=a.length<20?[]:[...n].sort((x,y)=>y[1]-x[1]).slice(0,9).map(x=>x[0])}
@@ -397,7 +399,7 @@ function shortOf(o){return cur[0]!=='T'||!S.minDrink?0:o.guests-o.paidDrinks-dri
 let mtv='',mtc='';
 function mbarH(o){if(mtc!==cur){mtc=cur;mtv=''}const m=memOf(o.mid);return `<div class="mbar">${m?`<button class="has" data-a="memb">${esc(m.n)}　<small>${m.pts} 點，這張 +${ptsOf(netOf(o))} 點</small></button>`:`<input id="mti" data-l="mti" inputmode="tel" autocomplete="off" maxlength="20" placeholder="會員電話集點" aria-label="會員電話" value="${esc(mtv)}"><button data-a="mgo">${dig(mtv).length>=8&&!byTel(mtv)?'新增':'帶入'}</button>`}</div>`}
 function mAttach(m){snd('mem');S.open[cur].mid=m.id;mtv='';save();drawTicket();toast(`${m.n}，現在 ${m.pts} 點${m.no?'。忌口：'+m.no:''}`)}
-function drawTicket(){const o=S.open[cur],el=$('.ticket');el.classList.toggle('up',ticketUp);const y=$('.lines')?.scrollTop||0,sh=shortOf(o),take=cur[0]==='G',n=o.lines.reduce((a,l)=>a+l.qty,0),g=sumL(o.lines),D=discAmt(discOf(o),g,o.lines);custDraw();
+function drawTicket(){const o=S.open[cur],el=$('.ticket');el.classList.toggle('up',ticketUp);el.parentNode.classList.toggle('tkup',ticketUp);const y=$('.lines')?.scrollTop||0,sh=shortOf(o),take=cur[0]==='G',n=o.lines.reduce((a,l)=>a+l.qty,0),g=sumL(o.lines),D=discAmt(discOf(o),g,o.lines);custDraw();
  el.innerHTML=`<div class="seg2"><button data-a="kind" data-k="in" aria-pressed="${!take}">內用</button><button data-a="kind" data-k="out" aria-pressed="${take}">外帶</button></div>${tbsH()}
  <div class="tk-h"><b>${esc(nameOf(cur))}</b><button class="btn peek" data-a="peek">${ticketUp?'收起':'明細 '+n}</button>${cur[0]!=='T'?'':`<button class="btn" data-a="guests">${o.guests} 位</button>`}<button class="btn" data-a="clear">${cur==='D'?'清空':take?'取消':'清桌'}</button></div>${mbarH(o)}${ctools(o)}
  <div class="lines">${o.lines.length?o.lines.map((l,i)=>`<div class="ln ${i===editing?'new':''}"><div class="r"><button class="nm" data-a="edit" data-i="${i}" aria-pressed="${editing===i}">${esc(l.name)}<small>${esc(desc(l))||'　'}</small></button>
@@ -449,7 +451,7 @@ function setH(){return `<div class="page"><div class="top"><h1>設定</h1><butto
  ${EDITION!=='furu'?'':`<h2>LINE 日結通知</h2><p class="hint">設定完成後，每次日結上傳成功就會把摘要傳到 LINE，內容沒變不會重傳。沒設定也可以在日結頁按「複製 LINE 摘要」自己貼。</p><button class="btn" data-a="linetest" ${S.cloud?.url&&!DEMO?'':'disabled'}>傳 LINE 測試訊息</button>`}
  ${sndH()}
  <h2>示範資料</h2><p class="hint">${DEMO?'目前看的是模擬訂單，和正式資料完全分開。':'用模擬訂單看分析和報表長什麼樣子，不會動到正式資料。'}</p><button class="btn" data-a="demo">${DEMO?'回到正式資料':'開啟示範資料'}</button>
- <h2>備份</h2><p class="hint">所有資料只存在這台裝置的瀏覽器，清除瀏覽資料就會消失，請固定下載備份。</p><div class="top"><button class="btn lav" data-a="backup">下載備份</button><button class="btn" data-a="restore">從備份還原</button></div></div>`}
+ <h2>備份</h2><p class="hint">所有資料只存在這台裝置的瀏覽器，清除瀏覽資料就會消失，請固定下載備份。</p><div class="top"><button class="btn lav" data-a="backup">下載備份</button><button class="btn" data-a="restore">從備份還原</button>${UNDO?`<button class="btn" data-a="unrestore">復原上次還原</button>`:''}</div><div class="top"><button class="btn" data-a="autobk" aria-pressed="${!!S.autoBk}">日結時自動下載備份 ${S.autoBk?'開':'關'}</button></div>${S.autoBk&&S.pin?'<p class="hint">有設管理密碼時，5 分鐘內輸入過密碼才會自動下載。</p>':''}<p class="hint">${S.lastBackup?'上次備份：'+stamp(S.lastBackup):'還沒有備份過'}。備份檔裡有會員電話，請存放在安全的地方，不要傳給別人。</p></div>`}
 
 /* ---------- 視窗：人數、價格、結帳 ---------- */
 function guestDlg(id,isNew){dlg(`<h1>${esc(nameOf(id))}：幾位？</h1><div class="chips">${[1,2,3,4,5,6,7,8].map(n=>`<button data-a="gset" data-id="${id}" data-n="${n}" aria-pressed="${!isNew&&S.open[id].guests===n}" style="min-height:58px;min-width:22%;font-size:20px">${n}</button>`).join('')}</div><div class="acts"><button class="btn" data-a="shut">取消</button></div>`)}
@@ -544,7 +546,7 @@ const A={
  goclose(d){repDay=d.d;view='close';cur=null;draw()},
  async doclose(d){const day=d.d,all=await dayOrders(day),c=S.cash[day]||{},un=day===bizDay()?Object.values(S.open).filter(o=>o.lines.length).length:0,w=[un?`還有 ${un} 筆點單沒結帳，不會算進去。`:'',c.count==null?'還沒輸入抽屜實際現金，報表上現金差額會是空白。':'',(x=>x!=null&&Math.abs(x)>=100?`抽屜現金${x>0?'多':'少'}了 ${$$(Math.abs(x))}，請確認零用金和實點金額有沒有打錯。`:'')(cashDiffN(c,cashOf(all)))].filter(Boolean).join('');
   if(w&&!await ask('確定現在日結？',w+'之後可以再重新日結，雲端會用新的資料取代。','完成日結'))return;
-  S.closes[day]={at:Date.now(),sig:sig(all),up:'wait'};await save();snd('close');await draw();syncUp()},
+  S.closes[day]={at:Date.now(),sig:sig(all),up:'wait'};await save();snd('close');if(S.autoBk&&!DEMO&&Date.now()-(S.lastBackup||0)>6e5&&(!S.pin||Date.now()<okUntil)){await bkSave().catch(e=>toast('自動備份失敗：'+e.message,1))}await draw();syncUp()},
  ptab(d){pnlTab=d.k;draw().then(()=>$('#main').scrollTop=0)},
  fadd(d){fixedEdit(d.m).items.push({n:'新項目',a:null});keep()},fdel(d){fixedEdit(d.m).items.splice(d.i,1);keep()},
  async backfill(){const[n,ch]=await scanFill();if(!await ask('用現在的成本補上舊訂單？',`會補 ${n} 份還沒有成本的餐點，已經有成本的不會變。補上後，已上傳的那幾天會重新上傳雲端。`,'補上成本'))return;
@@ -567,14 +569,21 @@ const A={
  async madd(d){const r=await form('新增到「'+catN(d.i)+'」',[['n','品名'],['p','價格','n'],['t','冰熱','temp']],'新增');if(r&&r.n.trim()){S.menu.push({id:'m'+S.nextId++,cat:+d.i,name:r.n.trim(),temp:r.t,price:+r.p,hot:null,mods:[]});keep()}},
  tadd(){S.tables.push({id:'T'+S.nextId++,name:(S.tables.length+1)+' 桌'});keep()},
  tdel(d){if(S.open[d.id])return toast('這桌還有客人，清桌後才能移除',1);S.tables=S.tables.filter(t=>t.id!==d.id);keep()},
- async backup(){if(!await gate('下載備份'))return;const orders=await req(db.transaction('orders').objectStore('orders').getAll());dl('furu_pos_備份_'+bizDay()+'.json',JSON.stringify({app:'furu-pos',v:1,state:{...S,cloud:null,pin:null},orders,photos:PH}),'application/json');S.lastBackup=Date.now();await save();keepView()},
- restore(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const b=JSON.parse(await i.files[0].text());if(b.app!=='furu-pos'||!b.state?.menu||!Array.isArray(b.orders))throw Error('這不是 POS 的備份檔');
-  if(!await ask('用備份取代目前資料？',`備份裡有 ${b.orders.length} 筆結帳紀錄。這台裝置現有的菜單與紀錄會全部被取代。`,'取代'))return;migrate(b.state);const ph=okPhotos(b.photos);b.state.cloud=S.cloud;b.state.pin=S.pin;
-  await write((k,s)=>{s.clear();b.orders.forEach(o=>s.put(o));k.put(b.state,'state');k.put(ph,'photos')});S=b.state;setTheme();PH=ph;loadTop();toast('已還原');go('seats')}catch(e){toast('還原失敗，原資料沒有變動：'+e.message,1)}};i.click()}
+ async backup(){if(!await gate('下載備份'))return;await bkSave();keepView()},
+ autobk(){S.autoBk=!S.autoBk;save();keepView()},
+ restore(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const b=JSON.parse(await i.files[0].text());bkCheck(b);const now=await req(db.transaction('orders').objectStore('orders').getAll()),ds=b.orders.map(o=>o.day).sort();
+  if(!await ask('用備份取代目前資料？',`備份裡有 ${b.orders.length} 筆結帳紀錄${ds.length?`，${ds[0]} 到 ${ds.at(-1)}`:''}。這台裝置現有 ${now.length} 筆，菜單與紀錄會全部被取代。目前的資料會先保存，還原錯了可以在這一頁復原。`,'取代'))return;migrate(b.state);b.state.cloud=S.cloud;b.state.pin=S.pin;b.state.seenVer=S.seenVer;
+  await bkSwap(b.state,b.orders,okPhotos(b.photos),{at:Date.now(),state:S,orders:now,photos:PH});toast('已還原');go('seats')}catch(e){toast('還原失敗，原資料沒有變動：'+e.message,1)}};i.click()},
+ async unrestore(){try{const u=await req(db.transaction('kv').objectStore('kv').get('undo'));if(!u)return toast('沒有可以復原的資料',1);
+  if(!await ask('復原到還原之前？',`會回到 ${stamp(u.at)} 還原前的資料，共 ${u.orders.length} 筆結帳紀錄。還原之後新增的紀錄會被取代，請先下載備份。`,'復原'))return;migrate(u.state);await bkSwap(u.state,u.orders,okPhotos(u.photos),null);toast('已復原');go('seats')}catch(e){toast('復原失敗，資料沒有變動：'+e.message,1)}}
 };
 // 照片縮到最長邊 480px 再存，和訂單、菜單分開放，避免每次存檔都重寫
 async function shrink(f){let u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode().catch(()=>{throw Error('這張照片打不開，請換成 JPG 或 PNG')});const k=Math.min(1,480/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}finally{URL.revokeObjectURL(u)}}
 async function setPhoto(id,v){const N={...PH};if(v)N[id]=v;else delete N[id];await write(k=>k.put(N,'photos'));PH=N}
+async function bkSave(){const orders=await req(db.transaction('orders').objectStore('orders').getAll());dl('furu_pos_備份_'+bizDay()+'.json',JSON.stringify({app:'furu-pos',v:1,state:{...S,cloud:null,pin:null},orders,photos:PH}),'application/json');S.lastBackup=Date.now();await save()}
+function bkCheck(b){if(b?.app!=='furu-pos'||!Array.isArray(b.state?.menu)||!b.state.open||!Array.isArray(b.orders))throw Error('這不是 POS 的備份檔');if(b.orders.some(o=>!o||!o.id||!/^\d{4}-\d\d-\d\d$/.test(o.day)||!Array.isArray(o.lines)||!Number.isFinite(o.total)))throw Error('備份檔裡有不完整的紀錄')}
+async function bkSwap(st,orders,ph,undo){await write((k,s)=>{s.clear();orders.forEach(o=>s.put(o));k.put(st,'state');k.put(ph,'photos');undo?k.put(undo,'undo'):k.delete('undo')});S=st;UNDO=undo?.at||0;setTheme();PH=ph;loadTop()}
+let UNDO=0;
 const okPhotos=p=>Object.fromEntries(Object.entries(p||{}).filter(([k,v])=>/^m\d+$/.test(k)&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)));
 function keepView(){const y=$('#main').scrollTop;draw().then(()=>$('#main').scrollTop=y)}
 function keep(){save();const y=$('#main').scrollTop;draw().then(()=>$('#main').scrollTop=y)}
@@ -627,7 +636,7 @@ async function boot(){
  // 同一台裝置只允許一個分頁，避免互相蓋掉資料
  if(navigator.locks&&!await new Promise(ok=>navigator.locks.request(DB,{ifAvailable:true},l=>{ok(!!l);return l?new Promise(()=>{}):null}))){
   $('#main').innerHTML='<div class="empty">POS 已經在另一個分頁開著。請回到那個分頁，或關掉它再重新整理這裡。</div>';return}
- try{db=await openDb();S=await req(db.transaction('kv').objectStore('kv').get('state'));if(!S){S=fresh();if(DEMO){await seedDemo();seedOps();if(EDITION!=='furu'){S.setup=false;S.shop.name='示範小店'}}await write(k=>k.put(S,'state'))}migrate(S);setTheme();PH=okPhotos(await req(db.transaction('kv').objectStore('kv').get('photos')));await loadTop();
+ try{db=await openDb();S=await req(db.transaction('kv').objectStore('kv').get('state'));if(!S){S=fresh();if(DEMO){await seedDemo();seedOps();if(EDITION!=='furu'){S.setup=false;S.shop.name='示範小店'}}await write(k=>k.put(S,'state'))}migrate(S);setTheme();PH=okPhotos(await req(db.transaction('kv').objectStore('kv').get('photos')));await loadTop();UNDO=(await req(db.transaction('kv').objectStore('kv').get('undo')))?.at||0;
   navigator.storage?.persist?.();if(lockHrs())save();await draw();syncUp();verCheck();setInterval(verCheck,108e5);await wizard();licPop();newsPop();verPop();setInterval(async()=>{await licLoad();if(view==='seats')licPop()},36e5)}catch(e){$('#main').innerHTML='<div class="empty">這個瀏覽器無法儲存資料，POS 不能使用。請改用一般視窗（不是無痕模式）的 Chrome 或 Safari。</div>'}}
 
 /* ========== 客單價與交叉分析 ==========
@@ -930,7 +939,7 @@ const hoursH=()=>`<h2>營業時間</h2><p class="hint">這裡是每週固定時�
  ${S.offDays.length?`<div class="chips">${S.offDays.map(d=>`<button data-a="offdel" data-d="${esc(d)}" style="flex:none" aria-label="取消 ${esc(d)} 公休">${esc(d.replace(/-/g,'/'))} 週${WD[wdOf(d)]}　✕</button>`).join('')}</div>`:''}`;
 /* ========== v0.8.0 參考 Square、Toast、Loyverse 等 POS 補上 ========== */
 const VER=VERSION.split('（')[0];let newVer='',findQ='',outMode=false,AG=[];
-const NEWS=['左邊多了「點餐」：可以先點餐再選桌，也能直接切換桌位','上方有昭和時鐘和電子顯示，總計改成電子數字','點餐單上可以直接輸入會員電話集點，結完帳也能補點','單一會員消費分析、會員輪廓、員工資料','分析頁新增營運總覽：本月目標、月底預估、變動原因、忙碌時段、主力餐點、管理檢查','10 種昭和模板、節慶布置，整體昭和質感加深','4 組音色，可以逐項試聽和開關，結帳有節慶旋律','分類和加購可以自己改','店務新增營業行事曆：每天可個別設定時間和公休，並計算時數與成本','有新版會跳出提醒；可以安裝到電腦、安卓、iPad，也能全螢幕'];
+const NEWS=['日結完成時會自動下載一份備份，可以在設定關閉','還原備份前會先保存目前資料，還原錯了可以復原','手機點餐頁的選單露出更多，選了品項才出現調整按鈕'];
 const verNum=v=>v.slice(1).split('.').reduce((a,x)=>a*1000+ +x,0);
 async function verCheck(){if(location.protocol!=='https:'||!navigator.onLine)return null;try{const tx=await(await fetch('index.html',{cache:'no-cache'})).text(),v=tx.match(/const VERSION='(v[\d.]+)/)?.[1];if(!v)return null;const n=verNum(v)>verNum(VER)?v:'';if(n!==newVer){newVer=n;newNews=n?[...(tx.match(/const NEWS=\[(.*?)\];/)?.[1]||'').matchAll(/'([^']*)'/g)].map(x=>x[1]):[];if(!$('#dlg').open&&view==='seats')draw()}return v}catch(e){return null}}
 const norm=s=>s.toLowerCase().replace(/咖/g,'珈').replace(/啡/g,'琲').replace(/[\s【】（）]/g,'');
