@@ -287,7 +287,7 @@ const SEED=[
 [6,'フル鮮奶紅茶','IH',130,''],[6,'焦糖風味國寶茶牛奶（無糖）','H',130,'sugar'],[6,'黑糖牛奶','IH',130,''],[6,'小山園抹茶牛奶（無糖）','IH',150,'sugar'],[6,'宇治焙茶牛奶','IH',150,''],[6,'法芙娜巧克力牛奶','IH',150,''],
 [7,'栗子燒','-',null,''],[7,'費南雪','-',null,''],[7,'焙茶布丁','-',null,'']];
 const fresh=()=>({v:1,shop:{name:'フル 夜間部'},cats:CAT0.map((n,i)=>({n,f:i===7})),mods:structuredClone(MOD0),minDrink:EDITION==='furu',goal:null,setup:EDITION!=='furu',theme:'kissa',fest:{mode:'auto',fx:true,msg:''},nextId:100,takeNo:0,queue:false,open:{},cash:{},methods:['現金','LINE Pay','轉帳'],
- closes:{},cloud:null,modCost:{shot:null,oat:null},fixedBy:{},quick:['少冰','去冰'],sound:{on:true,vol:.8,set:'kissa',off:[],tune:true},lastBackup:null,book:[],make:[],mk:null,useMake:true,promos:[],mem:{per:null,need:null,off:null},members:[],staff:[],duty:null,clock:[],pin:null,audit:[],ing:[],rec:{},mv:[],checks:{},hours:Array.from({length:7},()=>({o:'',c:'',off:false})),offDays:[],dayHrs:{},lastOrder:null,
+ closes:{},cloud:null,modCost:{shot:null,oat:null},fixedBy:{},quick:['少冰','去冰'],sound:{on:true,vol:.8,set:'kissa',off:[],tune:true},lastBackup:null,book:[],make:[],mk:null,useMake:true,promos:[],mem:{per:null,need:null,off:null},members:[],staff:[],duty:null,clock:[],pin:null,audit:[],ing:[],rec:{},mv:[],checks:{},hours:Array.from({length:7},()=>({o:'',c:'',off:false})),offDays:[],dayHrs:{},seenVer:VER,lastOrder:null,
  check:{open:['咖啡機暖機','校正磨豆刻度並試喝','確認牛奶和甜點效期','補冰塊和杯材','清點開店零用金'],close:['咖啡機逆洗、清蒸氣管','磨豆機清粉','檢查冰箱溫度','倒垃圾、拖地','完成日結並上傳']},device:{id:Math.random().toString(36).slice(2,8),name:'櫃檯'},
  tables:[1,2,3,4,5,6].map(n=>({id:'T'+n,name:n+' 桌'})),
  menu:SEED.map((a,i)=>({id:'m'+i,cat:a[0],name:a[1],temp:a[2],price:Array.isArray(a[3])?a[3][0]:a[3],hot:Array.isArray(a[3])?a[3][1]:null,mods:a[4]?a[4].split(' '):[]}))});
@@ -1104,7 +1104,7 @@ let newNews=[],popAt=0,INST=null;
 const calm=()=>view==='seats'&&!$('#dlg').open&&!S.setup;
 function verPop(){if(!newVer||!calm()||Date.now()-popAt<108e5)return;popAt=Date.now();dlg(`<h1>有新版 ${esc(newVer)}</h1><p>更新約需幾秒，菜單、點單和紀錄都會保留。</p>${newNews.length?`<ul style="margin:0;padding-left:22px">${newNews.slice(0,8).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<div class="acts"><button class="btn" data-a="shut">稍後再說</button><button class="btn go" data-a="upd">立即更新</button></div>`)}
 // 更新後第一次開啟，說明這版新增了什麼；全新安裝不跳
-function newsPop(){if(DEMO||!calm())return;const old=S.seenVer;if(old===VER)return;S.seenVer=VER;save();if(old===undefined&&!S.menu.length)return;dlg(`<h1>已更新到 ${VER}</h1><ul style="margin:0;padding-left:22px">${NEWS.map(x=>`<li>${x}</li>`).join('')}</ul><div class="acts"><button class="btn go" data-a="shut">知道了</button></div>`)}
+function newsPop(){if(DEMO||!calm())return;const old=S.seenVer;if(old===VER)return;S.seenVer=VER;save();dlg(`<h1>已更新到 ${VER}</h1><ul style="margin:0;padding-left:22px">${NEWS.map(x=>`<li>${x}</li>`).join('')}</ul><div class="acts"><button class="btn go" data-a="shut">知道了</button></div>`)}
 setInterval(()=>{if(S&&db)verPop()},30000);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e;if(S&&view==='set'&&!$('#dlg').open)keepView()});addEventListener('appinstalled',()=>{INST=null;toast('已安裝，可以從桌面圖示開啟')});
 const isApp=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
