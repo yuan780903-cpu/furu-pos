@@ -272,7 +272,7 @@ nav button{border:1px solid #0000}nav button[aria-current=page]{background:linea
 <div id="toast" role="status"></div><div id="tip" role="tooltip"></div>
 <script>
 'use strict';
-const VERSION='v0.9.2（2026-12-24）';
+const VERSION='v0.9.3（2026-12-24）';
 const CUT=6;              // 早上 6 點換營業日：凌晨 1、2 點的單仍算前一晚
 const LIMIT=90;           // 候位時的用餐分鐘數
 const EDITION='furu';
@@ -576,7 +576,7 @@ const A={
  tdel(d){if(S.open[d.id])return toast('這桌還有客人，清桌後才能移除',1);S.tables=S.tables.filter(t=>t.id!==d.id);keep()},
  async backup(){if(!await gate('下載備份'))return;await bkSave();keepView()},
  autobk(){S.autoBk=!S.autoBk;save();keepView()},
- restore(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const b=JSON.parse(await i.files[0].text());bkCheck(b);const now=await req(db.transaction('orders').objectStore('orders').getAll()),ds=b.orders.map(o=>o.day).sort();
+ restore(){if(DEMO)return toast('示範模式不能還原備份',1);const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const b=JSON.parse(await i.files[0].text());bkCheck(b);const now=await req(db.transaction('orders').objectStore('orders').getAll()),ds=b.orders.map(o=>o.day).sort();
   if(!await ask('用備份取代目前資料？',`備份裡有 ${b.orders.length} 筆結帳紀錄${ds.length?`，${ds[0]} 到 ${ds.at(-1)}`:''}。這台裝置現有 ${now.length} 筆，菜單與紀錄會全部被取代。目前的資料會先保存，還原錯了可以在這一頁復原。`,'取代'))return;migrate(b.state);b.state.cloud=S.cloud;b.state.pin=S.pin;b.state.seenVer=S.seenVer;
   await bkSwap(b.state,b.orders,okPhotos(b.photos),{at:Date.now(),state:S,orders:now,photos:PH});toast('已還原');go('seats')}catch(e){toast('還原失敗，原資料沒有變動：'+e.message,1)}};i.click()},
  async unrestore(){try{const u=await req(db.transaction('kv').objectStore('kv').get('undo'));if(!u)return toast('沒有可以復原的資料',1);
@@ -641,8 +641,8 @@ async function boot(){
  // 同一台裝置只允許一個分頁，避免互相蓋掉資料
  if(navigator.locks&&!await new Promise(ok=>navigator.locks.request(DB,{ifAvailable:true},l=>{ok(!!l);return l?new Promise(()=>{}):null}))){
   $('#main').innerHTML='<div class="empty">POS 已經在另一個分頁開著。請回到那個分頁，或關掉它再重新整理這裡。</div>';return}
- try{db=await openDb();S=await req(db.transaction('kv').objectStore('kv').get('state'));if(!S){S=fresh();if(DEMO){await seedDemo();seedOps();if(EDITION!=='furu'){S.setup=false;S.shop.name='示範小店'}}await write(k=>k.put(S,'state'))}migrate(S);setTheme();PH=okPhotos(await req(db.transaction('kv').objectStore('kv').get('photos')));await loadTop();UNDO=(await req(db.transaction('kv').objectStore('kv').get('undo')))?.at||0;
-  navigator.storage?.persist?.();if(lockHrs())save();await draw();syncUp();verCheck();setInterval(verCheck,108e5);await wizard();licPop();newsPop();verPop();setInterval(async()=>{await licLoad();if(view==='seats')licPop()},36e5)}catch(e){$('#main').innerHTML='<div class="empty">這個瀏覽器無法儲存資料，POS 不能使用。請改用一般視窗（不是無痕模式）的 Chrome 或 Safari。</div>'}}
+ try{db=await openDb();if(DEMO&&await demoOld())await write((k,s)=>{k.clear();s.clear();k.put(Date.now(),'demoAt')});S=await req(db.transaction('kv').objectStore('kv').get('state'));if(!S&&EDITION==='furu'&&!DEMO&&!localStorage.getItem('furu_act'))return actH();if(!S){S=fresh();if(DEMO){await seedDemo();seedOps();if(EDITION!=='furu'){S.setup=false;S.shop.name='示範小店'}}await write(k=>k.put(S,'state'))}migrate(S);setTheme();PH=okPhotos(await req(db.transaction('kv').objectStore('kv').get('photos')));await loadTop();UNDO=(await req(db.transaction('kv').objectStore('kv').get('undo')))?.at||0;
+  navigator.storage?.persist?.();if(lockHrs())save();await draw();syncUp();verCheck();setInterval(verCheck,108e5);await wizard();licPop();newsPop();verPop();setInterval(licTick,6e4);setInterval(async()=>{if(DEMO&&await demoOld())return location.reload();await licLoad();if(view==='seats')licPop()},36e5)}catch(e){$('#main').innerHTML='<div class="empty">這個瀏覽器無法儲存資料，POS 不能使用。請改用一般視窗（不是無痕模式）的 Chrome 或 Safari。</div>'}}
 
 /* ========== 客單價與交叉分析 ==========
    一組＝同一桌從入座到清桌（外帶一張單算一組），分開結帳的多張單會合併，人數只算一次 */
@@ -944,7 +944,7 @@ const hoursH=()=>`<h2>營業時間</h2><p class="hint">這裡是每週固定時�
  ${S.offDays.length?`<div class="chips">${S.offDays.map(d=>`<button data-a="offdel" data-d="${esc(d)}" style="flex:none" aria-label="取消 ${esc(d)} 公休">${esc(d.replace(/-/g,'/'))} 週${WD[wdOf(d)]}　✕</button>`).join('')}</div>`:''}`;
 /* ========== v0.8.0 參考 Square、Toast、Loyverse 等 POS 補上 ========== */
 const VER=VERSION.split('（')[0];let newVer='',findQ='',outMode=false,AG=[];
-const NEWS=['會員資料可以記錄興趣愛好，會員分析也看得到各種興趣的人數','生日月份改成跳出視窗點選','會員資料最下面新增綜合備註，點單時會一起提醒'];
+const NEWS=['加強使用權限保護，原本的資料和操作方式都不變','示範畫面每 12 小時會重置，請不要用來記錄真實訂單'];
 const verNum=v=>v.slice(1).split('.').reduce((a,x)=>a*1000+ +x,0);
 async function verCheck(){if(location.protocol!=='https:'||!navigator.onLine)return null;try{const tx=await(await fetch('index.html',{cache:'no-cache'})).text(),v=tx.match(/const VERSION='(v[\d.]+)/)?.[1];if(!v)return null;const n=verNum(v)>verNum(VER)?v:'';if(n!==newVer){newVer=n;newNews=n?[...(tx.match(/const NEWS=\[(.*?)\];/)?.[1]||'').matchAll(/'([^']*)'/g)].map(x=>x[1]):[];if(!$('#dlg').open&&view==='seats')draw()}return v}catch(e){return null}}
 const norm=s=>s.toLowerCase().replace(/咖/g,'珈').replace(/啡/g,'琲').replace(/[\s【】（）]/g,'');
@@ -1100,18 +1100,27 @@ function festH(){const f=festNow();if(!f)return'';const n=9;return `<div class="
 const themeH=()=>`<h2>畫面模板</h2><p class="hint">都是昭和風格，換的是配色和花紋，按鈕位置不變。點一下就會套用。</p><div class="ths">${THEMES.map(t=>`<button data-a="theme" data-k="${t[0]}" aria-pressed="${(S.theme||'kissa')===t[0]}" style="background:${t[3]};color:${t[5]}"><span style="background:${t[4]}"></span><span style="background:${t[6]}"></span><span style="background:${t[7]}"></span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
  <h2>節慶氛圍</h2><p class="hint">自動模式會照日期換上布置，農曆節日也會算。會出現在座位頁、客人畫面和列印明細的賀詞；點餐頁不放，避免分心。${(f=>f?`現在是「${f[1]}」。`:'今天沒有節慶布置。')(festNow())}</p><div class="cash"><label class="f">布置<select data-c="fmode"><option value="auto">自動，照日期</option><option value="off" ${S.fest.mode==='off'?'selected':''}>關閉</option>${FEST.map(f=>`<option value="${f[0]}" ${S.fest.mode===f[0]?'selected':''}>固定：${f[1]}</option>`).join('')}</select></label><label class="f">自訂賀詞<input data-c="fmsg" maxlength="24" value="${esc(S.fest.msg||'')}" placeholder="${esc(festNow()?.[2]||'用預設賀詞')}"></label><button class="btn" data-a="ffx" aria-pressed="${S.fest.fx}">${S.fest.fx?'飄落效果 開':'飄落效果 關'}</button></div>`;
 /* ========== 販售版：登入、使用期限、第一次設定 ========== */
+const demoOld=async()=>{const t=await req(db.transaction('kv').objectStore('kv').get('demoAt'));return !t||Date.now()-t>432e5||t>Date.now()+6e5};
+const ACT='https://showa-pos.yuan780903.workers.dev/api/activate';
+function actH(){$('#main').innerHTML=`<div class="page"><form class="cash" id="act" style="max-width:440px;display:block"><h1>這台裝置要先開通</h1><p>請輸入開通碼。每組開通碼只能開通一台裝置，請向系統管理者索取。</p><label class="f">開通碼<input name="c" autocomplete="off" autocapitalize="characters" maxlength="12" required></label><p class="hint" id="acte" role="alert"></p><button class="btn go">開通</button></form></div>`;
+ $('#act').onsubmit=async e=>{e.preventDefault();const b=$('#act .go'),m=$('#acte');b.disabled=true;m.textContent='確認中…';try{const r=await fetch(ACT,{method:'POST',body:$('#act [name=c]').value}),j=await r.json();if(!r.ok)throw Error(j.error||'開通失敗');localStorage.setItem('furu_act',Date.now());location.reload()}catch(x){m.textContent=x instanceof TypeError?'連不上網路，請確認連線後再試':x.message;b.disabled=false}}}
 let LIC=null;const GRACE=3,DAYMS=864e5;
-const licOk=()=>EDITION==='furu'||DEMO||!!LIC&&Date.now()<LIC.exp+GRACE*DAYMS;
-const licLeft=()=>LIC?Math.ceil((LIC.exp-Date.now())/DAYMS):999;
-const licTxt=()=>{const n=licLeft();return n>0?`使用期限還有 ${n} 天`:licOk()?'使用期限已到，寬限中':'使用期限已到'};
+// 時間以伺服器為準：skew 是裝置和伺服器的時差，pos_clk 記住看過的最晚時間，時間倒退就要求連網確認
+const licSeen=()=>+localStorage.getItem('pos_clk')||0,licNow=()=>Date.now()+(LIC?.skew||0),licTick=()=>{if(LIC&&licNow()>licSeen())localStorage.setItem('pos_clk',licNow())};
+const licWhy=()=>!LIC?'':LIC.off?'off':licNow()<licSeen()-6e5?'clk':licNow()-LIC.chk>14*DAYMS?'net':'';
+const licOk=()=>EDITION==='furu'||DEMO||!!LIC&&!licWhy()&&licNow()<LIC.exp+GRACE*DAYMS;
+const licLeft=()=>LIC?Math.ceil((LIC.exp-licNow())/DAYMS):999;
+const LICT={off:['帳號已停用','請聯絡客服。'],clk:['請確認裝置時間','裝置的時間比之前還早。請把日期和時間改成自動設定，連上網路後按「重新確認」。'],net:['請連上網路','已經超過 14 天沒有連線確認使用期限。連上網路後按「重新確認」。']};
+const licTxt=()=>{const y=licWhy();if(y)return LICT[y][0];const n=licLeft();return n>0?`使用期限還有 ${n} 天`:licOk()?'使用期限已到，寬限中':'使用期限已到'};
 // 有網路就向伺服器確認；沒網路時，14 天內確認過就先沿用
 async function licLoad(first){if(EDITION==='furu'||DEMO)return true;const K='pos_lic';let c=null;try{c=JSON.parse(localStorage.getItem(K))}catch(e){}
- try{const r=await fetch('api/me',{cache:'no-store'});if(r.status===401){if(first){localStorage.removeItem(K);location.replace('member.html');return false}return true}if(!r.ok)throw 0;const j=await r.json();c={id:j.id,shop:j.shop,exp:j.exp,trial:j.trial,chk:Date.now()};localStorage.setItem(K,JSON.stringify(c))}
- catch(e){if(first&&(!c||Date.now()-c.chk>14*DAYMS)){$('#main').innerHTML='<div class="empty">需要連上網路確認登入狀態，連線後請重新整理。</div>';return false}}
- LIC=c;return true}
-function licPop(force){if(EDITION==='furu'||DEMO||!LIC||$('#dlg').open)return;const n=licLeft(),ok=licOk();if(n>7&&!force)return;const k='pos_pop',today=bizDay();if(!force&&ok&&n>0&&localStorage.getItem(k)===today)return;localStorage.setItem(k,today);
+ try{const r=await fetch('api/me',{cache:'no-store'});if(r.status===401){if(first){localStorage.removeItem(K);location.replace('member.html');return false}LIC=LIC||c;return true}if(!r.ok)throw 0;const j=await r.json();if(j.wait&&first){location.replace('member.html');return false}
+  const sk=j.now-Date.now();c={id:j.id,shop:j.shop,exp:j.exp,trial:j.trial,off:j.off,chk:j.now,skew:Math.abs(sk)>12e4?sk:0};localStorage.setItem(K,JSON.stringify(c));localStorage.setItem('pos_clk',j.now)}
+ catch(e){if(first&&!c){$('#main').innerHTML='<div class="empty">需要連上網路確認登入狀態，連線後請重新整理。</div>';return false}}
+ LIC=c;licTick();return true}
+function licPop(force){if(EDITION==='furu'||DEMO||!LIC||$('#dlg').open)return;const n=licLeft(),ok=licOk(),y=licWhy(),k='pos_pop',today=bizDay();if(y){if(!force&&localStorage.getItem(k)===today+y)return;localStorage.setItem(k,today+y);return dlg(`<h1>${LICT[y][0]}</h1><p>${LICT[y][1]}原本的點單仍可結帳，紀錄、報表和備份也都能用。</p><div class="acts"><button class="btn" data-a="shut">先關閉</button><button class="btn go" data-a="lic2">重新確認</button></div>`)}if(n>7&&!force)return;if(!force&&ok&&n>0&&localStorage.getItem(k)===today)return;localStorage.setItem(k,today);
  dlg(`<h1>${n>0?`使用期限剩 ${n} 天`:ok?'使用期限到了':'請續約才能繼續點餐'}</h1><p>到期日 ${stamp(LIC.exp).slice(0,10).replace(/-/g,'/')}。${n>0?'提早續約，剩下的天數會往後加，不會浪費。':ok?`還可以正常使用到 ${stamp(LIC.exp+GRACE*DAYMS).slice(0,16)}，之後不能新增點單。`:'原本的點單仍可結帳，紀錄、報表和備份也都能用。'}</p><div class="acts"><button class="btn" data-a="shut">${n>0?'明天再提醒':'先關閉'}</button><button class="btn go" data-a="renew">去續約</button></div>`)}
-const licH=()=>EDITION==='furu'||DEMO||!LIC?'':`<h2>帳號與續約</h2><p>${licTxt()}（${stamp(LIC.exp).slice(0,10).replace(/-/g,'/')}）${LIC.trial?'，目前是試用':''}</p><button class="btn lav" data-a="renew">帳號與續約</button>`;
+const licH=()=>EDITION==='furu'||DEMO||!LIC?'':`<h2>帳號與續約</h2><p>${licTxt()}${licWhy()?'':`（${stamp(LIC.exp).slice(0,10).replace(/-/g,'/')}）`}${LIC.trial?'，目前是試用':''}</p><button class="btn lav" data-a="renew">帳號與續約</button>`;
 const TPL={cafe:['咖啡店',null],tea:['飲料店',[['原味茶',0,['紅茶','綠茶','烏龍茶']],['鮮奶茶',0,['鮮奶紅茶','鮮奶烏龍']],['水果茶',0,['檸檬綠茶','百香果綠茶']],['點心',1,[]]]],food:['早午餐或小吃',[['主餐',1,['招牌主餐']],['小點',1,['小菜','湯品']],['飲料',0,['紅茶','咖啡']]]],blank:['空白，自己建立',[['飲品',0,[]],['餐點',1,[]]]]};
 async function wizard(){if(EDITION==='furu'||DEMO||!S.setup)return;const r=await form('第一次使用，先設定店家',[['n','店名','',0,LIC?.shop||''],['t','從哪種菜單開始','sel',1,'cafe',Object.entries(TPL).map(([k,v])=>[k,v[0]])],['c','有幾張桌子（只做外帶填 0）','n',0,6],['m','低消提醒','sel',1,'',[['','不提醒'],['1','每人一杯飲品']]]],'開始使用');
  if(r){S.shop.name=r.n.trim().slice(0,16)||'我的店';S.minDrink=!!r.m;S.tables=Array.from({length:Math.min(60,+r.c)},(_,i)=>({id:'T'+(i+1),name:(i+1)+' 桌'}));const t=TPL[r.t][1];if(t){S.cats=t.map(([n,f])=>({n,f:!!f}));S.menu=t.flatMap(([,f,l],i)=>l.map(n=>({id:'m'+S.nextId++,cat:i,name:n,temp:f?'-':'IH',price:null,hot:null,mods:[]})))}else S.menu.forEach(m=>{m.price=null;m.hot=null});S.setup=false;await save();draw();toast('設定完成。菜單和價格可以到「設定」修改')}}
@@ -1266,6 +1275,7 @@ Object.assign(A,{
  memb:memDlg,mset(d){S.open[cur].mid=d.id;snd('mem');save();drawTicket();memDlg()},
  mclr(){const o=S.open[cur];delete o.mid;if(o.disc?.pts)delete o.disc;save();const b=memBack;shut();drawTicket();if(b)payDlg({})},
  muse(){const o=S.open[cur];o.disc={t:'amt',v:S.mem.off,n:'點數折抵',pts:S.mem.need};save();const b=memBack;memBack=false;shut();drawTicket();if(b)payDlg({})},
+ async lic2(){shut();await licLoad();if(licOk()){toast('已確認，可以繼續使用');keep()}else licPop(1)},
  fchip(d){const f=$(`#dlg [name="${d.k}"]`),s=new Set(f.value.split('、').filter(Boolean));s.has(d.v)?s.delete(d.v):s.add(d.v);f.value=[...s].join('、');document.querySelectorAll('#dlg [data-a=fchip]').forEach(b=>{if(b.dataset.k===d.k)b.setAttribute('aria-pressed',s.has(b.dataset.v))})},
  fmon(d){const v=+$(`#dlg [name="${d.k}"]`).value,q=$('#dlg2');q.innerHTML=`<h1>生日是幾月？</h1><div class="mons">${Array.from({length:12},(_,i)=>`<button type="button" data-a="fmset" data-k="${d.k}" data-n="${i+1}" aria-pressed="${v===i+1}">${i+1} 月</button>`).join('')}</div><div class="acts"><button type="button" class="btn" data-a="fmset" data-k="${d.k}" data-n="">不記錄</button><button type="button" class="btn" data-a="fmx">取消</button></div>`;q.showModal()},
  fmset(d){$(`#dlg [name="${d.k}"]`).value=d.n;$(`#dlg [data-a=fmon][data-k="${d.k}"]`).textContent=d.n?d.n+' 月':'點這裡選月份';$('#dlg2').close()},fmx(){$('#dlg2').close()},
