@@ -272,7 +272,7 @@ nav button{border:1px solid #0000}nav button[aria-current=page]{background:linea
 <div id="toast" role="status"></div><div id="tip" role="tooltip"></div>
 <script>
 'use strict';
-const VERSION='v0.9.3（2026-12-24）';
+const VERSION='v0.9.4（2026-12-26）';
 const CUT=6;              // 早上 6 點換營業日：凌晨 1、2 點的單仍算前一晚
 const LIMIT=90;           // 候位時的用餐分鐘數
 const EDITION='furu';
@@ -944,7 +944,7 @@ const hoursH=()=>`<h2>營業時間</h2><p class="hint">這裡是每週固定時�
  ${S.offDays.length?`<div class="chips">${S.offDays.map(d=>`<button data-a="offdel" data-d="${esc(d)}" style="flex:none" aria-label="取消 ${esc(d)} 公休">${esc(d.replace(/-/g,'/'))} 週${WD[wdOf(d)]}　✕</button>`).join('')}</div>`:''}`;
 /* ========== v0.8.0 參考 Square、Toast、Loyverse 等 POS 補上 ========== */
 const VER=VERSION.split('（')[0];let newVer='',findQ='',outMode=false,AG=[];
-const NEWS=['加強使用權限保護，原本的資料和操作方式都不變','示範畫面每 12 小時會重置，請不要用來記錄真實訂單'];
+const NEWS=['加強管理密碼保護，原本的資料和操作方式都不變'];
 const verNum=v=>v.slice(1).split('.').reduce((a,x)=>a*1000+ +x,0);
 async function verCheck(){if(location.protocol!=='https:'||!navigator.onLine)return null;try{const tx=await(await fetch('index.html',{cache:'no-cache'})).text(),v=tx.match(/const VERSION='(v[\d.]+)/)?.[1];if(!v)return null;const n=verNum(v)>verNum(VER)?v:'';if(n!==newVer){newVer=n;newNews=n?[...(tx.match(/const NEWS=\[(.*?)\];/)?.[1]||'').matchAll(/'([^']*)'/g)].map(x=>x[1]):[];if(!$('#dlg').open&&view==='seats')draw()}return v}catch(e){return null}}
 const norm=s=>s.toLowerCase().replace(/咖/g,'珈').replace(/啡/g,'琲').replace(/[\s【】（）]/g,'');
@@ -1102,6 +1102,15 @@ const themeH=()=>`<h2>畫面模板</h2><p class="hint">都是昭和風格，換�
 /* ========== 販售版：登入、使用期限、第一次設定 ========== */
 const demoOld=async()=>{const t=await req(db.transaction('kv').objectStore('kv').get('demoAt'));return !t||Date.now()-t>432e5||t>Date.now()+6e5};
 const ACT='https://showa-pos.yuan780903.workers.dev/api/activate';
+// 標誌連按 7 次（每次間隔 1.5 秒內）→ 管理員模式。密碼由伺服器驗證，只留在這個視窗的記憶體，關掉就清除
+let lgN=0,lgT=0,admPw='';
+if(ACT)$('header .brand').addEventListener('click',()=>{const t=Date.now();lgN=t-lgT<1500?lgN+1:1;lgT=t;if(lgN>=7){lgN=0;if(!$('#dlg').open)admD()}});
+async function admCall(act){let r,j;try{r=await fetch(ACT+'/admin',{method:'POST',body:JSON.stringify({pw:admPw,act})});j=await r.json()}catch(e){throw Error('連不上網路，請確認連線後再試')}if(!r.ok)throw Error(j.error||'驗證失敗');return j}
+function admD(){dlg(`<form id="adm"><h1>管理員模式</h1><label class="f">管理密碼<input name="p" type="password" autocomplete="off" maxlength="100" required></label><p class="hint" id="adme" role="alert"></p><div class="acts"><button type="button" class="btn" id="admx">取消</button><button class="btn go">進入</button></div></form>`);const d=$('#dlg');d.addEventListener('close',()=>{admPw='';d.innerHTML=''},{once:true});$('#admx').onclick=shut;$('#adm [name=p]').focus();
+ $('#adm').onsubmit=async e=>{e.preventDefault();const b=$('#adm .go'),m=$('#adme');b.disabled=true;m.textContent='確認中…';admPw=$('#adm [name=p]').value;try{await admCall('in');if(d.open)admM()}catch(x){admPw='';m.textContent=x.message;b.disabled=false}}}
+function admM(){const on=!$('#act');dlg(`<h1>管理員模式</h1><p>${on?'這台裝置已開通。':'密碼正確，可以直接開通這台裝置。'}</p><p class="num" id="admc" style="font-size:28px;user-select:text"></p><p class="hint" id="adme" role="alert"></p><div class="acts" style="flex-wrap:wrap">${on?'':'<button class="btn go" id="admo">開通這台裝置</button>'}<button class="btn" id="admn">產生開通碼給其他裝置</button><button class="btn" id="admb">開啟管理後台</button><button class="btn" id="admx">關閉</button></div>`);
+ $('#admx').onclick=shut;$('#admb').onclick=()=>open(new URL('/admin.html',ACT),'_blank','noopener');if(!on)$('#admo').onclick=()=>{localStorage.setItem('furu_act',Date.now());location.reload()};
+ $('#admn').onclick=async()=>{const b=$('#admn'),m=$('#adme');b.disabled=true;try{const j=await admCall('code');$('#admc').textContent=j.code;m.textContent='只能開通一台裝置，7 天內有效'}catch(x){m.textContent=x.message}b.disabled=false}}
 function actH(){$('#main').innerHTML=`<div class="page"><form class="cash" id="act" style="max-width:440px;display:block"><h1>這台裝置要先開通</h1><p>請輸入開通碼。每組開通碼只能開通一台裝置，請向系統管理者索取。</p><label class="f">開通碼<input name="c" autocomplete="off" autocapitalize="characters" maxlength="12" required></label><p class="hint" id="acte" role="alert"></p><button class="btn go">開通</button></form></div>`;
  $('#act').onsubmit=async e=>{e.preventDefault();const b=$('#act .go'),m=$('#acte');b.disabled=true;m.textContent='確認中…';try{const r=await fetch(ACT,{method:'POST',body:$('#act [name=c]').value}),j=await r.json();if(!r.ok)throw Error(j.error||'開通失敗');localStorage.setItem('furu_act',Date.now());location.reload()}catch(x){m.textContent=x instanceof TypeError?'連不上網路，請確認連線後再試':x.message;b.disabled=false}}}
 let LIC=null;const GRACE=3,DAYMS=864e5;
