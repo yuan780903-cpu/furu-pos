@@ -288,7 +288,7 @@ nav button{border:1px solid #0000}nav button[aria-current=page]{background:linea
 <div id="toast" role="status"></div><div id="tip" role="tooltip"></div>
 <script>
 'use strict';
-const VERSION='v0.9.8（2026-12-27）';
+const VERSION='v0.9.9（2026-12-27）';
 const CUT=6;              // 早上 6 點換營業日：凌晨 1、2 點的單仍算前一晚
 const LIMIT=90;           // 候位時的用餐分鐘數
 const EDITION='furu';
@@ -312,7 +312,7 @@ const fresh=()=>({v:1,shop:{name:'フル 夜間部'},cats:CAT0.map((n,i)=>({n,f:
 
 /* ---------- 資料庫 ---------- */
 let db,S,view='seats',cur=null,editing=null,busy=false,repDay=null,ticketUp=false,catSel='all',pg=0,topIds=[],PH={};
-const DEMO=new URLSearchParams(location.search).has('demo');let DB=DEMO?'furu-pos-demo7':'furu-pos';
+const DEMO=new URLSearchParams(location.search).has('demo');if(new URLSearchParams(location.search).has('u'))history.replaceState(null,'',location.pathname+(DEMO?'?demo':''));let DB=DEMO?'furu-pos-demo7':'furu-pos';
 const openDb=()=>new Promise((ok,no)=>{const r=indexedDB.open(DB,1);
  r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('orders',{keyPath:'id'}).createIndex('day','day')};
  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -985,9 +985,9 @@ const hoursH=()=>`<h2>營業時間</h2><p class="hint">這裡是每週固定時�
  ${S.offDays.length?`<div class="chips">${S.offDays.map(d=>`<button data-a="offdel" data-d="${esc(d)}" style="flex:none" aria-label="取消 ${esc(d)} 公休">${esc(d.replace(/-/g,'/'))} 週${WD[wdOf(d)]}　✕</button>`).join('')}</div>`:''}`;
 /* ========== v0.8.0 參考 Square、Toast、Loyverse 等 POS 補上 ========== */
 const VER=VERSION.split('（')[0];let newVer='',findQ='',outMode=false,AG=[];
-const NEWS=['原料用完自動停售：庫存不夠做一份時，用到它的餐點會標「停售」，進貨或盤點後自動恢復','鮮奶用完時，拿鐵還能改用燕麥奶繼續賣','庫存沒對準也不會卡住：點停售的餐點，按「今天照賣」就能繼續點','在「原料」頁可以看到哪些餐點停售，也可以關掉這個功能'];
+const NEWS=['按「立即更新」一次就會換成新版，網路慢時也不會退回舊版','原料用完自動停售：庫存不夠做一份時，用到它的餐點會標「停售」，進貨或盤點後自動恢復','鮮奶用完時，拿鐵還能改用燕麥奶繼續賣','庫存沒對準也不會卡住：點停售的餐點，按「今天照賣」就能繼續點','在「原料」頁可以看到哪些餐點停售，也可以關掉這個功能'];
 const verNum=v=>v.slice(1).split('.').reduce((a,x)=>a*1000+ +x,0);
-async function verCheck(){if(location.protocol!=='https:'||!navigator.onLine)return null;try{const tx=await(await fetch('index.html',{cache:'no-cache'})).text(),v=tx.match(/const VERSION='(v[\d.]+)/)?.[1];if(!v)return null;const n=verNum(v)>verNum(VER)?v:'';if(n!==newVer){newVer=n;newNews=n?[...(tx.match(/const NEWS=\[(.*?)\];/)?.[1]||'').matchAll(/'([^']*)'/g)].map(x=>x[1]):[];if(!$('#dlg').open&&view==='seats')draw()}return v}catch(e){return null}}
+async function verCheck(){if(location.protocol!=='https:'||!navigator.onLine)return null;try{const tx=await(await fetch(location.pathname+(DEMO?'?demo':''),{cache:'no-cache'})).text(),v=tx.match(/const VERSION='(v[\d.]+)/)?.[1];if(!v)return null;const n=verNum(v)>verNum(VER)?v:'';if(n!==newVer){newVer=n;newNews=n?[...(tx.match(/const NEWS=\[(.*?)\];/)?.[1]||'').matchAll(/'([^']*)'/g)].map(x=>x[1]):[];if(!$('#dlg').open&&view==='seats')draw()}return v}catch(e){return null}}
 const norm=s=>s.toLowerCase().replace(/咖/g,'珈').replace(/啡/g,'琲').replace(/[\s【】（）]/g,'');
 function drawFind(){$('.find').innerHTML=`<input data-l="find" placeholder="搜尋餐點" aria-label="搜尋餐點" autocomplete="off" value="${esc(findQ)}"><button data-a="again">再來一輪</button><button data-a="outm" aria-pressed="${outMode}">${outMode?'標記完成':'標售完'}</button><div class="pgr"></div>`}
 /* 付款：pays＝分批收款明細 [{m,a}]，只有分批時才有；o.parts＝還沒結完、已先收的 */
@@ -1293,7 +1293,9 @@ function againAdd(l){const m=S.menu.find(x=>x.id===l.id);if(!m||m.hide||m.price=
 const ingOpt=()=>S.ing.map(g=>[g.id,g.n+'（'+g.u+'）']);
 Object.assign(A,{
  async ver(){const v=await verCheck();dlg(`<h1>版本 ${VERSION}</h1><p>${newVer?`網路上有新版 <b>${esc(newVer)}</b>，更新不會影響訂單和設定。`:v?'已經是最新版。':location.protocol==='https:'?'現在連不上網路，沒辦法檢查有沒有新版。':'這是電腦裡的檔案，重新整理就會讀到最新內容。'}</p><h2>這一版新增</h2><ul style="margin:0;padding-left:22px">${NEWS.map(x=>`<li>${x}</li>`).join('')}</ul><div class="acts"><button class="btn" data-a="shut">返回</button><button class="btn go" data-a="upd">${newVer?'立即更新':'重新整理'}</button></div>`)},
- async upd(){await save();location.reload()},
+ async upd(){await save();if(!newVer)return location.reload();toast('更新中，約需幾秒');
+  // 用沒用過的網址抓，避開網站快取；先存進離線備份，網路慢時也會開到新版
+  const u=location.pathname+'?'+(DEMO?'demo&':'')+'u='+Date.now();try{const x=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(2e4)});if(x.ok)for(const k of await caches.keys())if(/(^|-)pos-.*v\d+$/.test(k)){const c=await caches.open(k);await c.put('./',x.clone());await c.delete(u)}}catch(e){}location.replace(u)},
  lkok(){const{g,go}=LK;g.okDay=bizDay();audit('原料不足照賣',g.n+' 庫存記錄 '+fq(g.q)+' '+g.u);save();shut();go()},lkalt(d){const a=LK.alts[d.i];shut();a.go()},lkin(){A.iin({id:LK.g.id})},
  lktog(){S.lack=!S.lack;keep()},lkoff(d){delete S.ing.find(g=>g.id===d.id).okDay;keep()},
  outm(){outMode=!outMode;drawFind();drawMenu()},
